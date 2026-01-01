@@ -1,0 +1,886 @@
+(function($) {
+	var plugname = 'gtm_google_analytics_ec';
+
+	var $screen = null;
+	var opentime = 0;
+
+	var is_init = false;
+
+	/**
+	 * コンストラクタ
+	 */
+	var Class = function(instance, options) {
+//		if (typeof ga == 'undefined') {
+//			// Google Analyticsが読み込まれていない場合は、何もしない
+//			return;
+//		}
+		
+		this.instance = instance;
+		this.options = $.extend({}, $.fn[plugname].defaults, options, this.instance.data());
+		this.instance.data(plugname, this);
+
+		if (is_init) {
+			return;
+		}
+		
+		is_init = true;
+		
+		var object = this;
+
+		dataLayer = dataLayer || [];
+
+		// 商品リストのimpressionを送信し、クリックイベントを設定する
+		var $ga_ec_lists = $('[data-' + object.key('list') + ']');
+		if ($ga_ec_lists.length > 0) {
+			$ga_ec_lists.each(function() {
+				var $target = $(this);
+				// 商品リストのimpressionを送信
+				object.impression($target);
+
+				// クリックイベントを設定
+				object.bind_goods_click_event($target);
+			});
+		}
+
+		// プロモーションリンクのimplessionを送信し、クリックイベントを設定する
+		var $ga_ec_promos = $('[data-' + object.key('promo') + ']');
+		if ($ga_ec_promos.length > 0) {
+			$ga_ec_promos.each(function() {
+				var $target = $(this);
+				// プロモーションのimplessionを送信
+				object.promo_implession($target);
+
+				// クリックイベントを設定
+				object.bind_promo_click_event($target);
+			});
+		}
+
+		// 商品詳細の表示アクションを送信
+		var $ga_ec_detail = $('[data-' + object.key('detail') + ']');
+		if ($ga_ec_detail.length > 0) {
+			object.detail_action($ga_ec_detail);
+		}
+
+		// カートへの追加アクションを送信
+		var $ga_ec_add = $('[data-' + object.key('add') + ']');
+		if ($ga_ec_add.length > 0) {
+			object.add_action($ga_ec_add);
+		}
+
+		// カートへの削除アクションを送信
+		var $ga_ec_remove = $('[data-' + object.key('remove') + ']');
+		if ($ga_ec_remove.length > 0) {
+			object.remove_action($ga_ec_remove);
+		}
+
+		// カート閲覧 アクションを送信
+		var $ga_ec_view_cart = $('[data-' + object.key('view_cart') + ']');
+		if ($ga_ec_view_cart.length > 0) {
+			object.view_cart_action($ga_ec_view_cart);
+		}
+
+		// 決済プロセス：Checkoutアクションを送信
+		var $ga_ec_checkout = $('[data-' + object.key('checkout') + ']');
+		if ($ga_ec_checkout.length > 0) {
+			object.checkout_action($ga_ec_checkout);
+		}
+
+		// トランザクション：Purchaseアクションを送信
+		var $ga_ec_purchase = $('[data-' + object.key('purchase') + ']');
+		if ($ga_ec_purchase.length > 0) {
+			object.purchase_action($ga_ec_purchase);
+		}
+
+		// 会員登録完了：sign_upアクションを送信
+		var $ga_ec_sign_up = $('[data-' + object.key('sign_up') + ']');
+		if ($ga_ec_sign_up.length > 0) {
+			object.sign_up_action($ga_ec_sign_up);
+		}
+
+		// お問い合わせ完了：generate_leadアクションを送信
+		var $ga_ec_generate_lead = $('[data-' + object.key('generate_lead') + ']');
+		if ($ga_ec_generate_lead.length > 0) {
+			object.generate_lead_action($ga_ec_generate_lead);
+		}
+	}
+
+	/**
+	 * GAにImpressionを送信
+	 */
+	Class.prototype.impression = function($target) {
+		var object = this,
+			post_data_list = [];
+
+		var list = $target.data(object.key('list'));
+
+		// 商品情報を取得
+		var $goods_list = $target.find('[data-' + object.key('goods') + ']');
+		$goods_list.each(function() {
+			var $goods = $(this);
+			var goods_data = object.get_goods_data($goods);
+			goods_data['list'] = list;
+			goods_data = object.set_dimension(goods_data);
+
+			post_data_list.push(goods_data);
+		});
+
+		if (post_data_list.length > 0) {
+			const list_view_max = 30;
+			setTimeout(object.fire_impression_event, 500, object, list, post_data_list, 0, list_view_max);
+		}
+		return this;
+	};
+
+	Class.prototype.fire_impression_event = function(object, list, post_data_list, index, list_view_max) {
+		var next_index = index + list_view_max;
+		var post_data_list_work = post_data_list.slice(index, next_index);
+		
+		dataLayer.push({ 'ecommerce': null });
+		dataLayer.push({
+			'event': 'ecommerce_impression',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'impressions': post_data_list_work
+			}
+		});
+
+		// GA4
+		var post_data_list_ga4 = object.convert_goods_list_to_ga4(post_data_list_work);
+		if (post_data_list_ga4.length > 0) {
+			dataLayer.push({ 'ecommerce_ga4': null });
+			dataLayer.push({
+				'event': 'view_item_list',
+				'ecommerce_ga4': {
+					'item_list_name': list,
+					'items': post_data_list_ga4
+				}
+			});
+		}
+		
+		if (next_index < post_data_list.length) {
+			setTimeout(object.fire_impression_event, 500, object, list, post_data_list, next_index, list_view_max);
+		}
+	}
+	
+	/**
+	 * 商品リストのクリックイベントを設定
+	 */
+	Class.prototype.bind_goods_click_event = function($target) {
+		var object = this;
+
+		var list = $target.data(object.key('list'));
+
+		// 商品情報を取得
+		var $goods_list = $target.find('[data-' + object.key('goods') + ']');
+		$goods_list.each(function() {
+			var $goods = $(this);
+			var goods_data = object.get_goods_data($goods);
+
+			// 商品詳細へのリンク全てについて
+			$goods.filter('a[data-' + object.key('goods_link') + ']').each(function() {
+				bind_click($(this))
+			});
+			$goods.find('a[data-' + object.key('goods_link') + ']').each(function() {
+				bind_click($(this))
+			});
+
+			function bind_click($target) {
+				var $link = $target,
+					href  = $link.attr('href');
+
+				var link_goods_data = $.extend({}, goods_data, object.get_goods_data($link));
+
+				// クリックイベントを設定
+				$link.on('click', function() {
+					return object.click_goods(link_goods_data, list, href);
+				});
+			}
+		});
+
+		return this;
+	}
+
+	/**
+	 * GAに商品クリックアクションを送信
+	 */
+	Class.prototype.click_goods = function(link_goods_data, list, href) {
+		var object = this;
+
+		// GA4
+		var link_goods_data_ga4 = object.convert_goods_data_to_ga4(link_goods_data);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'select_item',
+			'ecommerce_ga4': {
+				'item_list_name': list,
+				'items': [ link_goods_data_ga4 ]
+			}
+		});
+
+		// Universal analytics
+		dataLayer.push({ 'ecommerce': null });
+		dataLayer.push({
+			'event': 'ecommerce_goods_click',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'click': {
+					'actionField': {'list': list},
+					'products': [ link_goods_data ]
+				}
+			},
+			'eventCallback': function() {
+				document.location = href
+			}
+		});
+		return false;
+	}
+
+	/**
+	 * GAにプロモーションのImplessionを送信
+	 */
+	Class.prototype.promo_implession = function($target) {
+		var object = this;
+
+		var promo_data = object.get_promo_data($target);
+		post_data_list = [promo_data];
+		
+		if (post_data_list.length > 0) {
+			dataLayer.push({ 'ecommerce': null });
+			dataLayer.push({
+				'event': 'ecommerce_impression',
+				'ecommerce': {
+					'currencyCode': 'JPY',
+					'promoView': {
+						'promotions': post_data_list
+					}
+				}
+			});
+		}
+		return this;
+	};
+
+	/**
+	 * プロモーションのクリックイベントを設定
+	 */
+	Class.prototype.bind_promo_click_event = function($target) {
+		var object = this;
+
+		var promo_data = object.get_promo_data($target);
+
+		// 商品詳細へのリンク全てについて
+		$target.filter('a').each(function() {
+			bind_click($(this))
+		});
+		$target.find('a').each(function() {
+			bind_click($(this))
+		});
+
+		function bind_click($target) {
+			var $link = $target,
+				href  = $link.attr('href');
+
+			// クリックイベントを設定
+			$link.on('click', function() {
+				return object.click_promo(promo_data, href);
+			});
+		}
+
+		return this;
+	}
+
+	/**
+	 * GAにプロモーションクリックアクションを送信
+	 */
+	Class.prototype.click_promo = function(promo_data, href) {
+		var object = this;
+
+		dataLayer.push({ 'ecommerce': null });
+		dataLayer.push({
+			'event': 'ecommerce_goods_click',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'promoClick': {
+					promotions: [ promo_data ]
+				}
+			},
+			'eventCallback': function() {
+				document.location = href
+			}
+		});
+		return false;
+	}
+
+	/**
+	 * GAに商品情報の表示を送信
+	 */
+	Class.prototype.detail_action = function($target) {
+		var object = this;
+		var $goods = $target.find('[data-' + object.key('goods') + ']');
+		if ($goods.length > 0) {
+			var goods_data = object.get_goods_data($goods);
+
+			dataLayer.push({ 'ecommerce': null });
+			dataLayer.push({
+				'event': 'ecommerce_detail',
+				'ecommerce': {
+					'currencyCode': 'JPY',
+					'detail': {
+						'actionField': {'list': 'item list'},
+						'products': [ goods_data ]
+					}
+				},
+			});
+
+			// GA4
+			var goods_data_ga4 = object.convert_goods_data_to_ga4(goods_data);
+			dataLayer.push({ 'ecommerce_ga4': null });
+			dataLayer.push({
+				'event': 'view_item',
+				'ecommerce_ga4': {
+					'currency': 'JPY',
+					'items': [ goods_data_ga4 ],
+					'value': goods_data_ga4['price'],
+				}
+			});
+
+			var prod_data = object.get_goods_prod_data($goods);
+			dataLayer.push(prod_data);
+		}
+	}
+
+	/**
+	 * お気に入り追加アクションを送信
+	 */
+	Class.prototype.add_to_wishlist_action = function($target) {
+		var object = this;
+		var $goods = $target.find('[data-' + object.key('goods') + ']');
+		if ($goods.length > 0) {
+			var goods_data = object.get_goods_data($goods);
+			object.send_add_to_wishlist(goods_data);
+		}
+	}
+
+	/**
+	 * お気に入り追加アクションを送信
+	 */
+	Class.prototype.send_add_to_wishlist = function(goods_data) {
+
+		// UA : 送信しない
+
+		// GA4
+		var goods_data_ga4 = this.convert_goods_data_to_ga4(goods_data);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'add_to_wishlist',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'items': [ goods_data_ga4 ],
+				'value': goods_data_ga4['price'],
+			}
+		});
+	}
+
+	/**
+	 * お気に入り削除アクションを送信
+	 */
+	Class.prototype.remove_from_wishlist_action = function($target) {
+		var object = this;
+		var $goods = $target.find('[data-' + object.key('goods') + ']');
+		if ($goods.length > 0) {
+			var goods_data = object.get_goods_data($goods);
+			object.send_remove_from_wishlist(goods_data);
+		}
+	}
+
+	/**
+	 * お気に入り削除アクションを送信
+	 */
+	Class.prototype.send_remove_from_wishlist = function(goods_data) {
+
+		// UA : 送信しない
+
+		// GA4
+		var goods_data_ga4 = this.convert_goods_data_to_ga4(goods_data);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'remove_from_wishlist',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'items': [ goods_data_ga4 ],
+				'value': goods_data_ga4['price'],
+			}
+		});
+	}
+
+	/**
+	 * カートへの追加アクションを送信
+	 */
+	Class.prototype.add_action = function($target) {
+		var object = this;
+		var $goods = $target.find('[data-' + object.key('goods') + ']');
+		if ($goods.length > 0) {
+			var goods_data = object.get_goods_data($goods);
+			object.send_add_to_cart(goods_data);
+		}
+	}
+
+	/**
+	 * カートへの追加アクションを送信（商品情報の配列で指定）
+	 */
+	Class.prototype.add_action_by_goods_list = function(goods_list) {
+		var object = this;
+
+		for (var index in goods_list) {
+			var goods = goods_list[index];
+
+			var category_name = "";
+			if (typeof goods.category_name == "undefined") {
+				var categoryNames = [];
+				for (var key in goods.categories) {
+					var category = goods.categories[key];
+					categoryNames.push(category.category_name);
+				}
+
+				if (categoryNames.length > 0) {
+					category_name = categoryNames.join("/");
+				}
+			} else {
+				category_name = goods.category_name;
+			}
+			
+			var goods_data = {"id": goods.commodity_number, "name": goods.goods_name1, "brand": goods.brand_name,
+								"category": category_name, "variant": goods.color_name + " / " + goods.size_name,
+								"price": goods.price.current_price, "quantity": goods.pod};
+
+			$(this).gtm_google_analytics_ec().send_add_to_cart(goods_data);
+		}
+	}
+
+	/**
+	 * カートへの追加アクションを送信
+	 */
+	Class.prototype.send_add_to_cart = function(goods_data) {
+		dataLayer.push({ 'ecommerce': null });
+		dataLayer.push({
+			'event': 'ecommerce_add_to_cart',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'add': {
+					'products': [ goods_data ]
+				}
+			},
+		});
+		
+		// GA4
+		var goods_data_ga4 = this.convert_goods_data_to_ga4(goods_data);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'add_to_cart',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'items': [ goods_data_ga4 ],
+				'value': goods_data_ga4['price'],
+			}
+		});
+	}
+
+	/**
+	 * カートへの削除アクションを送信
+	 */
+	Class.prototype.remove_action = function($target) {
+		var object = this;
+		var $goods = $target.find('[data-' + object.key('goods') + ']');
+		if ($goods.length > 0) {
+			var goods_data = object.get_goods_data($goods);
+			object.send_remove_from_cart(goods_data);
+		}
+	}
+
+	/**
+	 * カートへの削除アクションを送信
+	 */
+	Class.prototype.send_remove_from_cart = function(goods_data) {
+		dataLayer.push({ 'ecommerce': null });
+		dataLayer.push({
+			'event': 'ecommerce_remove_from_cart',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'remove': {
+					'products': [ goods_data ]
+				}
+			},
+		});
+
+		// GA4
+		var goods_data_ga4 = this.convert_goods_data_to_ga4(goods_data);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'remove_from_cart',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'items': [ goods_data_ga4 ],
+				'value': goods_data_ga4['price'],
+			}
+		});
+	}
+
+	/**
+	 * カート閲覧アクションを送信
+	 */
+	Class.prototype.view_cart_action = function($target) {
+		var object = this;
+
+		var revenue = $target.data(object.key('revenue'));
+		var post_data_list = [];
+
+		var $goods_list = $target.find('[data-' + object.key('goods') + ']');
+		$goods_list.each(function() {
+			var $goods = $(this);
+			var goods_data = object.get_goods_data($goods);
+
+			// 商品追加
+			post_data_list.push(goods_data);
+		});
+
+		// UA : 送信しない
+
+		// GA4
+		var post_data_list_ga4 = object.convert_goods_list_to_ga4(post_data_list);
+		dataLayer.push({ 'ecommerce_ga4': null });
+		dataLayer.push({
+			'event': 'view_cart',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'value': revenue,
+				'items': post_data_list_ga4
+			}
+		});
+	}
+
+	/**
+	 * 決済プロセス：Checkoutアクションを送信
+	 */
+	Class.prototype.checkout_action = function($target) {
+		var object = this;
+
+		var step   = $target.data(object.key('step'));
+		var option = $target.data(object.key('option'));
+		var post_data_list = [];
+
+		var $goods_list = $target.find('[data-' + object.key('goods') + ']');
+		$goods_list.each(function() {
+			var $goods = $(this);
+			var goods_data = object.get_goods_data($goods);
+
+			// 商品追加
+			post_data_list.push(goods_data);
+		});
+
+		var params = {step : step};
+		if (typeof option != 'undefined' && option != '') {
+			params['option'] = option;
+		}
+
+		dataLayer.push({
+			'event': 'ecommerce_checkout',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'checkout': {
+					'actionField': params,
+					'products': post_data_list
+				}
+			},
+		});
+
+		// GA4
+		var post_data_list_ga4 = object.convert_goods_list_to_ga4(post_data_list);
+		if (step == 1) {
+			dataLayer.push({
+				'event': 'begin_checkout',
+				'ecommerce_ga4': {
+					'currency': 'JPY',
+					'items': post_data_list_ga4
+				}
+			});
+		} 
+		
+		if (typeof option != 'undefined' && option != '') {
+			dataLayer.push({
+				'event': 'add_payment_info',
+				'ecommerce_ga4': {
+					'currency': 'JPY',
+					'items': post_data_list_ga4,
+					'payment_type': option
+				}
+			});
+		}
+	}
+
+	/**
+	 * トランザクション：Purchaseアクションを送信
+	 */
+	Class.prototype.purchase_action = function($target) {
+		var object = this;
+
+		var purchase_data = object.get_purchase_data($target);
+		var post_data_list = [];
+
+		var $goods_list = $target.find('[data-' + object.key('goods') + ']');
+		$goods_list.each(function() {
+			var $goods = $(this);
+			var goods_data = object.get_goods_data($goods);
+
+			// 商品追加
+			post_data_list.push(goods_data);
+		});
+
+		dataLayer.push({
+			'event': 'ecommerce_purchase',
+			'ecommerce': {
+				'currencyCode': 'JPY',
+				'purchase': {
+					'actionField': purchase_data,
+					'products': post_data_list
+				}
+			},
+		});
+
+		// GA4
+		var post_data_list_ga4 = object.convert_goods_list_to_ga4(post_data_list);
+		var purchase_data_ga4 = object.convert_purchase_data_to_ga4(purchase_data);
+		
+		purchase_data_ga4['items'] = post_data_list_ga4;
+		
+		dataLayer.push({
+			'event': 'purchase',
+			'ecommerce_ga4': purchase_data_ga4
+		});
+	}
+
+	/**
+	 * 会員登録完了：sign_upアクションを送信
+	 */
+	Class.prototype.sign_up_action = function($target) {
+		var object = this;
+
+		var method = $target.data(object.key('method'));
+
+		// GA4
+		dataLayer.push({
+			'event': 'sign_up',
+			'ecommerce_ga4': {
+				'method': method
+			},
+		});
+	}
+
+	/**
+	 * お問い合わせ完了：generate_leadアクションを送信
+	 */
+	Class.prototype.generate_lead_action = function($target) {
+		var object = this;
+
+		var value = $target.data(object.key('value'));
+
+		// GA4
+		dataLayer.push({
+			'event': 'generate_lead',
+			'ecommerce_ga4': {
+				'currency': 'JPY',
+				'value': value
+			},
+		});
+	}
+
+	/**
+	 * GAに送信する商品情報をタグの属性から取得
+	 */
+	Class.prototype.get_goods_data = function($goods) {
+		var object = this,
+			params = {};
+
+		var keys = ['id', 'name', 'brand', 'category', 'variant', 'price', 'quantity', 'coupon', 'position'];
+		for (var index in keys) {
+			var key = keys[index];
+			var value = $goods.data(object.key('goods_' + key));
+			if (typeof value != 'undefined') {
+				params[key] = value;
+			}
+		}
+
+		return params;
+	}
+
+	/**
+	 * 商品リストをGA4のものに変換
+	 */
+	Class.prototype.convert_goods_list_to_ga4 = function(post_data_list) {
+		var object = this,
+			post_data_list_ga4 = [];
+		
+		for (var key in post_data_list) {
+			var goods_data_ga4 = object.convert_goods_data_to_ga4(post_data_list[key]);
+			post_data_list_ga4.push(goods_data_ga4);
+		}
+	
+		return post_data_list_ga4;
+	}
+	
+	/**
+	 * get_goods_dataで取得したパラメータをGA4のものに変換
+	 */
+	Class.prototype.convert_goods_data_to_ga4 = function(params) {
+		var object = this,
+			params_ga4 = {};
+
+		var keys     = {'id'       : 'item_id',
+						'name'     : 'item_name',
+						'brand'    : 'item_brand',
+						'category' : 'item_category',
+						'variant'  : 'item_variant',
+						'price'    : 'price',
+						'quantity' : 'quantity',
+						'coupon'   : 'coupon',
+						'position' : 'index'
+						};
+		for (var key_ua in keys) {
+			var key_ga4 = keys[key_ua];
+			var value = params[key_ua];
+			if (typeof value != 'undefined') {
+				
+				if (key_ua == "category") {
+					var categories = value.split("/", 5);
+					
+					for (var i in categories) {
+						if (i == 0) {
+							params_ga4["item_category"] = categories[i];
+						} else {
+							params_ga4["item_category" + (parseInt(i) + 1)] = categories[i];
+						}
+					}
+				} else {
+					params_ga4[key_ga4] = value;
+				}
+			}
+		}
+
+		params_ga4['currency'] = 'JPY';
+
+		return params_ga4;
+	}
+
+	/**
+	 * prod として送信する商品情報をタグの属性から取得
+	 */
+	Class.prototype.get_goods_prod_data = function($goods) {
+		var object = this,
+			params = {};
+
+		params['prod_id'] = $goods.data(object.key('goods_id'));
+		params['prod_group_id'] = $goods.data(object.key('goods_id'));
+		params['page_type'] = 'product';
+		params['prod_value'] = $goods.data(object.key('goods_price'));
+
+		return params;
+	}
+
+	/**
+	 * GAに送信するトランザクション情報をタグの属性から取得
+	 */
+	Class.prototype.get_purchase_data = function($purchase) {
+		var object = this,
+			params = {};
+
+		var keys = ['id', 'affiliation', 'revenue', 'tax', 'shipping', 'coupon', 'option'];
+		for (var index in keys) {
+			var key = keys[index];
+			var value = $purchase.data(object.key('' + key));
+			if (typeof value != 'undefined') {
+				params[key] = value;
+			}
+		}
+
+		return params;
+	}
+
+	/**
+	 * get_purchase_dataで取得したパラメータをGA4のものに変換
+	 */
+	Class.prototype.convert_purchase_data_to_ga4 = function(params) {
+		var object = this,
+			params_ga4 = {};
+
+		var keys     = {'id'          : 'transaction_id',
+						'affiliation' : 'affiliation',
+						'revenue'     : 'value',
+						'tax'         : 'tax',
+						'shipping'    : 'shipping',
+						'coupon'      : 'coupon',
+						'option'      : 'quantity',
+						'position'    : 'index'
+						};
+		
+		for (var key_ua in keys) {
+			var key_ga4 = keys[key_ua];
+			var value = params[key_ua];
+			if (typeof value != 'undefined') {
+				params_ga4[key_ga4] = value;
+			}
+		}
+
+		params_ga4['currency'] = 'JPY';
+
+		return params_ga4;
+	}
+	
+	/**
+	 * GAに送信するプロモーション情報をタグの属性から取得
+	 */
+	Class.prototype.get_promo_data = function($promo) {
+		var object = this,
+			params = {};
+
+		var keys = ['id', 'name', 'creative', 'position'];
+		for (var index in keys) {
+			var key = keys[index];
+			var value = $promo.data(object.key('promo_' + key));
+			if (typeof value != 'undefined') {
+				params[key] = value;
+			}
+		}
+
+		return params;
+	}
+
+	/**
+	 * GAに送信するdimensionを設定
+	 */
+	Class.prototype.set_dimension = function(post_data) {
+		for (key in this.options['dimensions']) {
+			post_data[key] = this.options['dimensions'][key];
+		}
+		return post_data;
+	}
+
+	/**
+	 * タグに設定されている属性のプレフィックスをつけてキーを取得
+	 */
+	Class.prototype.key = function(key) {
+		return this.options['prefix'] + key;
+	}
+
+	/**
+	 * 全プラグイン共通
+	 */
+	$.fn[plugname] = function(options) {
+		return new Class(this, options);
+	}
+
+	/**
+	 * デフォルトパラメータ
+	 */
+	$.fn[plugname].defaults = {
+		prefix          : 'ga_ec_',	// data属性で指定する際のキーのプレフィックス
+		dimensions      : {},		// Googleへのデータ送信の際のdimension
+	};
+})(jQuery);

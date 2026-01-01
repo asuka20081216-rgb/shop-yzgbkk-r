@@ -1,0 +1,107 @@
+@charset "utf-8";
+
+/* 通常検索 */
+
+.unisuggest{
+	width: 700px;
+	border-radius: 11px;
+	background: #fff;
+	box-shadow: 0px 3px 6px rgba(0, 0, 0, 0.16);
+	
+	display: none;
+	
+	position: absolute;
+	z-index: 10000;
+	top:20px;
+	left:20px;
+}
+
+.unisuggest .unisuggest__inner{
+	
+}
+
+.unisuggest .unisuggest__inner .keyword{
+	
+}
+
+.unisuggest .unisuggest__inner .keyword li{
+	
+}
+
+.unisuggest .unisuggest__inner .keyword li a{
+	padding:20px;
+	display: block;
+	width:100%;
+	font-size: 13px;
+	letter-spacing: 0.03em;
+}
+
+.unisuggest .unisuggest__inner .keyword li a:hover{
+	background: #fff1f4;
+}
+
+.unisuggest .unisuggest__inner .personname{
+	
+}
+
+.unisuggest .unisuggest__inner .personname li{
+	font-size: 0;
+}
+
+.unisuggest .unisuggest__inner .personname li a{
+	padding:20px;
+	display: block;
+	width:100%;
+}
+
+.unisuggest .unisuggest__inner .personname li a:hover{
+	background: #fff1f4;
+}
+
+.unisuggest .unisuggest__inner .personname li figure{
+	width:80px;
+	height: 80px;
+	background:#E4E4E4;
+	border-radius: 5px;
+	margin:0;
+	display: inline-block;
+	vertical-align: top;
+}
+
+.unisuggest .unisuggest__inner .personname li dl{
+	display: inline-block;
+	vertical-align: top;
+	margin-left: 20px;
+	width:calc(100% - 100px);
+}
+
+.unisuggest .unisuggest__inner .personname li dl dt{
+	font-size: 13px;
+	margin:0 0 10px 0;
+}
+
+.unisuggest .unisuggest__inner .personname li dl dd{
+	font-size: 13px;
+}
+
+/* 詳細検索 */
+
+.unisuggest--detail{
+	width:445px;
+}
+
+.unisuggest--detail .unisuggest__inner .keyword li a{
+	padding:10px 20px;
+}
+
+
+/* SP */
+@media only screen and (max-width: 768px){
+	
+	.unisuggest,.unisuggest--detail{
+		left: inherit !important;
+		width: 85%;
+		margin-left: 3%;
+	}
+	
+}

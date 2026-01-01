@@ -1,0 +1,268 @@
+$(function(){
+	const form_free_word_pc = $('#form_freeword_pc').val();
+	if (form_free_word_pc) {
+		get_related_word_result(form_free_word_pc, 10, 'pc');
+	}
+
+	const form_free_word_sp = $('#form_freeword_sp').val();
+	if (form_free_word_sp) {
+		get_related_word_result(form_free_word_sp, 5, 'sp');
+	}
+	
+	$('body').append('<div id="unisuggest" class="unisuggest"></div>');
+			
+	$('#form_freeword_pc').on('input',function(){
+		//containerの位置を調整する
+		x = $(this).offset().left + $(this).outerWidth() - $('#unisuggest').outerWidth();
+		y = $(this).offset().top + $(this).outerHeight() + 5;
+		 
+		$('#unisuggest').css({
+			"position" : "absolute",
+			"left" : x,
+			"top" : y,
+			"max-width" : "none"
+		});
+
+		let login_id = '';
+		if (typeof taglog_login_id != "undefined") {
+			login_id = taglog_login_id;
+		}
+		
+		//apiからデータを取得する
+		get_unisuggest_result($(this).val(), $('#unisuggest'), 6 , 3, login_id);
+
+	});
+	
+	$('#form_freeword_sp').on('input',function(){
+		//containerの位置を調整する
+		x = $(this).offset().left + $(this).outerWidth() - $('#unisuggest').outerWidth() + 20;
+		y = $(this).offset().top + $(this).outerHeight() + 5;
+		 
+		$('#unisuggest').css({
+			"position" : "absolute",
+			"left" : x,
+			"top" : y,
+			"max-width" : "none"
+		});
+
+		let login_id = '';
+		if (typeof taglog_login_id != "undefined") {
+			login_id = taglog_login_id;
+		}
+		
+		//apiからデータを取得する
+		get_unisuggest_result($(this).val(), $('#unisuggest'), 6 , 3, login_id);
+
+	});
+
+	$('#form_freeword_pc').on('focus',function(){
+		if ($(this).val() == '') {
+			//containerの位置を調整する
+			x = $(this).offset().left + $(this).outerWidth() - $('#unisuggest').outerWidth();
+			y = $(this).offset().top + $(this).outerHeight() + 5;
+			
+			$('#unisuggest').css({
+				"position" : "absolute",
+				"left" : x,
+				"top" : y,
+				"max-width" : "none"
+			});
+	
+			let login_id = '';
+			if (typeof taglog_login_id != "undefined") {
+				login_id = taglog_login_id;
+			}
+			
+			get_unisuggest_history_result($('#unisuggest'), 6 , login_id);	
+		}
+	});
+	
+	$('#form_freeword_sp').on('focus',function(){
+		if ($(this).val() == '') {
+			//containerの位置を調整する
+			x = $(this).offset().left + $(this).outerWidth() - $('#unisuggest').outerWidth();
+			y = $(this).offset().top + $(this).outerHeight() + 5;
+			
+			$('#unisuggest').css({
+				"position" : "absolute",
+				"left" : x,
+				"top" : y,
+				"max-width" : "none"
+			});
+	
+			let login_id = '';
+			if (typeof taglog_login_id != "undefined") {
+				login_id = taglog_login_id;
+			}
+			
+			get_unisuggest_history_result($('#unisuggest'), 6 , login_id);
+		}
+	});
+});
+
+$(document).on('click touchend', function(event) {
+	if (!$(event.target).closest('#unisuggest').length) {
+		if($('#unisuggest').css("display") == "block"){
+			$('#unisuggest').hide();
+			$('#unisuggest').removeClass('unisuggest__detail');
+		}
+	}
+});
+
+function get_related_word_result(keyword, rows, target_device){
+	if(keyword!= ''){
+		$.ajax({
+			type: 'GET',
+			url: rword_url,
+			data: {
+				'kw': keyword,
+				'rows': rows,
+				'fq_category': '',
+				'wt': 'jsonp'
+			},
+			dataType: 'jsonp',
+			jsonp: 'cbk'
+		}).done(function(data){
+			if (data) {
+				let words = data?.response?.relatedWord?.docs?.item ?? '';
+				if (words) {
+					$.each(words, function(index, value) {
+						let word = value?.word ?? '';
+						if (word) {
+							if (target_device == "pc") {
+								$('.hide-for-sp .sc_kw_link').append('<a href="/item?freeword='+word+'">'+word+'</a>');
+
+								$('.item_kw_container .hide-for-sp').css('display', 'block');
+							} else {
+								$('.hide-for-pc .sc_kw_link').append('<a href="/item?freeword='+word+'">'+word+'</a>');
+
+								$('.item_kw_container .hide-for-pc').css('display', 'block');
+							}
+						}
+					});
+				}
+				
+			}
+		});
+	}
+}
+
+function get_unisuggest_history_result(container,rows,login_id){
+	$.ajax({
+		type: 'GET',
+		url: unisuggest_url,
+		data: {
+			'kw':'',
+			'rows':rows,
+			'wt':'jsonp',
+			'history':'on',
+			'loginid':login_id,
+			'uid':$.cookie('__ukwlgck')?.substr(0, $.cookie('__ukwlgck').indexOf("_")),
+		},
+		dataType: 'jsonp',
+		jsonp: 'cbk'
+	}).done(function(data){
+		if(data.responseHeader.status == 0){
+			
+			if(data.response.numFound > 0){
+					
+					// unisuggest history suggest
+					container.html('');
+					container.append('<div class="unisuggest__inner"><ul class="keyword"></ul></div>');
+					
+					keyword = container.find('.keyword');
+					
+					if(data.response.history != undefined){
+						for (let i = 0; i < data.response.history.docs.item.length; i++) {
+							keyword.append('<li><a data-unisuggest="k' + i + '" href="/item?freeword=' + data.response.history.docs.item[i].word + '">' + data.response.history.docs.item[i].word + '</a></li>');
+						}
+					}
+					
+					container.fadeIn('fast');
+				
+			}else{
+				container.hide();
+			}
+		
+		}else{
+			container.hide();
+		}
+		
+	}).fail(function(data){
+		container.hide();
+	});
+}
+
+function get_unisuggest_result(keyword,container,rows,dr_personname,login_id){
+
+if(keyword!= ''){
+	$.ajax({
+		type: 'GET',
+		url: unisuggest_url,
+		data: {
+			'kw':keyword,
+			'rows':rows,
+			'dr_personname' : dr_personname,
+			'wt':'jsonp',
+			'history':'on',
+			'loginid':login_id,
+			'uid':$.cookie('__ukwlgck')?.substr(0, $.cookie('__ukwlgck').indexOf("_")),
+		},
+		dataType: 'jsonp',
+		jsonp: 'cbk'
+	}).done(function(data){
+		if(data.responseHeader.status == 0){
+			
+			if(data.response.numFound > 0){
+					
+					// unisuggest
+					container.html('');
+					container.append('<div class="unisuggest__inner"><ul class="keyword"></ul><ul class="personname"></ul></div>');
+					
+					keyword = container.find('.keyword');
+					personname = container.find('.personname');
+					
+					if(data.response.keyword != undefined){
+						for (let i = 0; i < data.response.keyword.docs.item.length; i++) {
+							keyword.append('<li><a data-unisuggest="k' + i + '" href="/item?freeword=' + data.response.keyword.docs.item[i].word + '">' + data.response.keyword.docs.item[i].word + '</a></li>');
+						}
+					}
+					
+					if(data.response.personname != undefined){
+						for (let i = 0; i < data.response.personname.docs.item.length; i++) {
+							person = '<li><a href="/item?category_id=' + data.response.personname.docs.item[i].direct_player_id + '" data-unisuggest="p' + i + '">';
+							if(data.response.personname.docs.item[i].direct_image_path == ''){
+								person += '<figure></figure>';
+							}else{
+								person += '<figure><img src="' + data.response.personname.docs.item[i].direct_image_path + '" alt=""></figure>';
+							}
+							person += '<dl><dt>' + data.response.personname.docs.item[i].direct_player_name + '</dt></dl>';
+							person += '</a></li>';
+							personname.append(person);
+						}
+					}
+					
+					container.fadeIn('fast');
+				
+			}else{
+				container.hide();
+			}
+		
+		}else{
+			container.hide();
+		}
+		
+	}).fail(function(data){
+		container.hide();
+	});
+	
+}else{
+	let login_id = '';
+	if (typeof taglog_login_id != "undefined") {
+		login_id = taglog_login_id;
+	}
+	
+	get_unisuggest_history_result(container, 6 , login_id);
+}
+
+}

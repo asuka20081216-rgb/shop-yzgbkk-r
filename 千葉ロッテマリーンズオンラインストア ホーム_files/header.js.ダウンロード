@@ -1,0 +1,182 @@
+$(function(){
+	$('.search').click(function() {
+		$('.search-modal').toggleClass('open');
+	});
+	$('.close-btn-wrap').click(function() {
+		$('.search-modal').removeClass('open');
+	})
+
+	$('.pc-menu-item').hover(function() {
+		$(function () {
+			$(this).find('li').hover(
+			function () {
+				$(this).find('.pc-menu-category-wrapper').show();
+			},
+			function () {
+				$(this).find('.pc-menu-category-wrapper').hide();
+			}
+			)
+		});
+	});
+
+	$('.pc-menu-item').each(function() {
+		$(this).find('.pc-menu-parent-category-item').eq(1).addClass('active');
+		$(this).find('.pc-menu-parent-category-item').eq(1).next('.pc-child-category-list').addClass('active');
+		$('.pc-menu-parent-category-item').on('click', function() {
+			$(this).removeClass('active');
+			$(this).parent().parent().parent().children().children().children().removeClass('active');
+			$(this).next('.pc-child-category-list').removeClass('active');
+			$(this).addClass('active');
+			$(this).nextAll('.pc-child-category-list').addClass('active');
+		})
+		$('.pc-child-category-item').on('click', function() {
+			$('.pc-child-category-name').removeClass('active');
+			$('.pc-grandchild-category-list').removeClass('active');
+			$(this).find('.pc-child-category-name').addClass('active');
+			$(this).find('.pc-grandchild-category-list').addClass('active');
+		});
+	})
+
+	$('.hamburger-menu').on('click', function() {
+		$('.hamburger-menu.opened').show();
+		$(this).toggleClass('open');
+		$('.sp-category-menu').toggleClass('open');
+		$('.header .main').toggleClass('overlay');
+		if($('.sp-category-menu').hasClass('open')) {
+			$('.topContents').css({'position':'relative','z-index':'-1'});
+		} else {
+			$('.topContents').css({'position':'inherit','z-index':'inherit'});
+		}
+	});
+	$('.hamburger-menu.opened').on('click', function() {
+		$(this).hide();
+		$('.sp-category-menu').removeClass('open');
+		$('.hamburger-menu').toggleClass('open');
+		$('.hamburger-menu').toggleClass('active');
+	});
+
+	$('.sp-category-list').each(function() {
+		$(this).find('p.sp-parent-category-name').click(function() {
+			$(this).next('.sp-parent-category-list').slideToggle();
+		});
+	});
+
+	$('.sp-child-category-item').each(function() {
+		$(this).find('.sp-grandchildchild-category-item').click(function() {
+			$(this).next('.sp-parent-gcategory-name accordion_menu').slideToggle();
+			$(this).toggleClass('border-bottom');
+		});
+	});
+
+	$('.sp-child-category-name').click(function(){
+		$(this).next('.sp-grandchild-category-list').slideToggle();
+	});
+	$('.sp-grandchild-category-name').click(function(){
+		$(this).next('.sp-great-grandchild-category-list').slideToggle();
+	});
+
+	var accordion = $('span.accordion');
+	$('.accordion_menu').click(function() {
+		if($(this).find(accordion).hasClass('on_minus')) {
+			$(this).find(accordion).removeClass('on_minus').addClass('on_plus');
+		} else if ($(this).find(accordion).hasClass('on_plus')) {
+			$(this).find(accordion).removeClass('on_plus').addClass('on_minus');
+		}
+	});
+
+	$('.header .sp-grandchild-category-name').click(function() {
+		$(this).toggleClass('open');
+	})
+
+	if (window.matchMedia('(max-width: 750px)').matches) {
+		$(document).ready(function() {
+			var max_height = 0;
+			$(".main-content").each(function() {
+				if($(this).height() > max_height)　max_height = $(this).height();
+			})
+			$(".main-content").height( max_height );
+		})
+	}
+
+
+
+	// 1350px以上
+	if (window.matchMedia('(min-width: 751px)').matches) {
+			// 投手
+			$('.header .header_tab_content#header_tab1_content .players-list').each(function() {
+				do {
+					$(this).children("li:lt(8)").wrapAll('<div class="players-item-wrapper"></div>')
+				} while($(this).children("li").length);
+			});
+		$('.header .players-list').each(function() {
+			if ($(this).find('li').length <= 20) {
+				do {
+					$(this).children("li:lt(4)").wrapAll('<div class="players-item-wrapper"></div>')
+				} 
+				while($(this).children("li").length);
+			} else if ($(this).find('li').length >= 21){
+				do {
+					$(this).children("li:lt(5)").wrapAll('<div class="players-item-wrapper"></div>')
+				} 
+				while($(this).children("li").length);
+			} 
+		});
+	
+	}
+
+	$('.pc-grandchild-category-name').on('click', function() {
+		var header_class_name = $(this).attr("class");
+		$('.tabMenu li').each(function (){
+			var tab_class_name = $(this).attr('class');
+			if(tab_class_name == header_class_name) {
+				$('.tabMenu li').removeClass('select');
+				$(this).addClass('select');
+				var index = $('.select').index('.tabMenu li');
+				$(".tabContent").addClass('disnon');
+				$(".tabContent").eq(index).removeClass('disnon');
+				$(".tabMenu > li").removeClass('select');
+				$(this).addClass('select');
+			}
+		});
+		$('.pc-menu-category-wrapper').hide();
+	})
+	$('.pc-grandchild-category-name').on('click', function() {
+		$('.sp-category-menu').removeClass('open');
+		$('.hamburger-menu').removeClass('open');
+		$('.sp-overlay').hide();
+		$('body').removeClass('fixed');
+	})
+	$('.search').on('click', function() {
+		document.getElementById('form_freeword_pc').focus();
+	})
+	$('.hamburger-menu').on('click', function() {
+		document.getElementById('form_freeword_sp').focus();
+	})
+
+	// ヘッダー追従
+	if($('.header .main').length) {
+		var nav_pos = $('.header .main').offset().top;
+		var nav_height = $('.header .main').outerHeight();
+		if (window.matchMedia('(max-width: 750px)').matches) {
+			$(window).on('scroll', function() {
+				if ( $( this).scrollTop() > nav_pos) {
+					$('body').css('padding-top', nav_height);
+					$('.header .main').addClass('is-fixed');
+				} else {
+					$('body').css('padding-top', 0);
+					$('.header .main').removeClass('is-fixed');
+				}
+			});
+		}
+	}
+	$('.header .sp_search_icon').on('click', function() {
+		$('.header .search-box').toggleClass('active');
+	});
+	$('.header .search_clear_btn').on('click', function() {
+		$('.header .search-box').removeClass('active');
+	});
+	$('.header .accordion_menu').on('click', function() {
+		$(this).toggleClass('active');
+	});
+});
+

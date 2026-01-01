@@ -1,0 +1,252 @@
+$(document).ready(function() {
+	// メインバナーPC
+	const mainBannerPc = new Swiper('.main-banner-wrapper.hide-for-sp', {
+		// Optional parameters
+		loop: true,
+		slidesPerView: 1,
+		allowTouchMove: true,
+		speed: 1500,
+		autoplay: { 
+			delay: 6000, 
+			// 操作しても自動再生続けるか　false:続ける true:止める
+			disableOnInteraction: false, 
+			waitForTransition: false, 
+		},
+		pagination: {
+			el: '.swiper-pagination',
+			type: 'bullets',
+			clickable: true
+		}
+	});
+	// メインバナーSP	
+	$(document).ready(function () {
+		var defaultOpt = {
+			easing: 'easeOutQuart',
+			useCSS: false,
+			speed: 700,
+			auto: true,
+			stopAutoOnClick: true,
+			pause: 5000,
+			pager: true,
+			controls: false,
+			oneToOneTouch: false,
+		};
+		var slider = $('.bxslider-main-banner-sp').bxSlider(defaultOpt);
+		if (slider.getSlideCount() == 1) {
+				defaultOpt['oneToOneTouch'] = false;
+				defaultOpt['pager'] = false;
+				$('.bx-pager').css('display', 'none');
+		} else if (slider.getSlideCount() >= 2) {
+			defaultOpt['pager'] = true;
+		}
+	});
+	// 選手画像
+	const options = {
+		type: 'loop',
+		arrows: false,
+		drag: 'free',
+		flickPower: 100,
+		pagination: false,
+		autoWidth: true,
+		autoHeight: true,
+		autoScroll: {
+			speed: number = 2,
+			pauseOnHover: false,
+			pauseOnFocus: false,
+		},
+		breakpoints: {
+			750: {
+				autoScroll: {
+					speed: number = 0.6,
+					pauseOnHover: false,
+					pauseOnFocus: false,
+				}
+			}
+		}
+	};
+	const splide = new Splide(".splide-players", options);
+	splide.mount(window.splide.Extensions);
+
+	const top_goods_item = new Swiper('.flexslider-goods-item', {
+		loop: true,
+		allowTouchMove: true,
+		effect: "fade",
+		fadeEffect: { 
+			crossFade: true
+		},
+		slidesPerView: 1,
+		speed: 3000,
+		autoplay: { 
+			delay: 4000, 
+			// 操作しても自動再生続けるか　false:続ける true:止める
+			disableOnInteraction: true, 
+			waitForTransition: false, 
+		},
+	});
+	
+	// pickup PC
+	const options_pickup_pc = {
+		type: 'loop',
+		arrows: false,
+		drag: 'free',
+		flickPower: 100,
+		pagination: false,
+		autoWidth: true,
+		autoHeight: true,
+		autoScroll: {
+			speed: number = 1,
+			pauseOnHover: false,
+			pauseOnFocus: false,
+		},
+		breakpoints: {
+			750: {
+				autoScroll: {
+					speed: number = 0.6,
+					pauseOnHover: false,
+					pauseOnFocus: false,
+				}
+			}
+		}
+	};
+	const splide_pickup_pc = new Splide(".splide-pickup_pc", options_pickup_pc);
+
+	function duplicateSlides(slider) {
+
+		const $list = $(slider.Components.Elements.list);
+		const $slides = $(slider.Components.Elements.slides);
+		const $minimum_slides = 5;
+	
+		// スライド数が足りない場合、複製
+		if ($slides.length < $minimum_slides) {
+			for (let i = 0; i < $minimum_slides - $slides.length; i++) {
+				const $slideToClone = $slides.eq(i % $slides.length);
+				const $clone = $slideToClone.clone();
+				$list.append($clone);
+			}
+		}
+	}
+	
+	splide_pickup_pc.on('mounted', function () {
+		duplicateSlides(splide_pickup_pc);
+	});	
+
+	splide_pickup_pc.mount(window.splide.Extensions);
+
+	// pickup SP
+	const options_pickup_sp = {
+		type: 'loop',
+		arrows: false,
+		drag: 'free',
+		flickPower: 100,
+		pagination: false,
+		autoWidth: true,
+		autoHeight: true,
+		autoScroll: {
+			speed: number = 3,
+			pauseOnHover: false,
+			pauseOnFocus: false,
+		},
+		breakpoints: {
+			750: {
+				autoScroll: {
+					speed: number = 0.6,
+					pauseOnHover: false,
+					pauseOnFocus: false,
+				}
+			}
+		}
+	};
+	const splide_pickup_sp = new Splide(".splide-pickup_sp", options_pickup_sp);
+
+	splide_pickup_sp.on('mounted', function () {
+		duplicateSlides(splide_pickup_sp);
+	});	
+
+	splide_pickup_sp.mount(window.splide.Extensions);
+
+	// pickup SP2
+	const options_pickup_sp2 = {
+		type: 'loop',
+		direction: 'rtl',
+		arrows: false,
+		drag: 'free',
+		flickPower: 100,
+		pagination: false,
+		autoWidth: true,
+		autoHeight: true,
+		autoScroll: {
+			speed: number = 3,
+			pauseOnHover: false,
+			pauseOnFocus: false,
+		},
+		breakpoints: {
+			750: {
+				autoScroll: {
+					speed: number = 0.6,
+					pauseOnHover: false,
+					pauseOnFocus: false,
+				}
+			}
+		}
+	};
+	const splide_pickup_sp2 = new Splide(".splide-pickup_sp2", options_pickup_sp2);
+
+	splide_pickup_sp2.on('mounted', function () {
+		duplicateSlides(splide_pickup_sp2);
+	});	
+
+	splide_pickup_sp2.mount(window.splide.Extensions);
+
+	$('.owl-carousel').owlCarousel({
+		stagePadding: 180,
+		loop:false,
+		margin:17,
+		nav:true,
+		items:6,
+		responsive:{
+			0:{
+				items:5,
+				loop:false,
+				stagePadding: 15,
+				margin:5,
+			},
+			750:{
+				items:4,
+				stagePadding: 30,
+			},
+			990:{
+				items:5,
+				stagePadding: 60,
+			},
+			1200:{
+				items:6,
+				stagePadding: 80,
+			},
+			1400:{
+				stagePadding: 100,
+			},
+		}
+	})
+
+	$('.splide-pickup_pc .main-banner-item').hover(
+		function (){
+			$(this).addClass('hover');
+		},
+		function () {
+			$(this).removeClass('hover');
+		}
+	);
+
+	new Swiper('.swiper-container.banner_info',{
+		loop: true,
+		slidesPerView:1,
+		centeredSlides: true,
+		centeredSlides:true,
+		speed:3000,
+		autoplay: {
+			delay: 3000,
+			stopOnLastSlide: true,
+		}
+	});
+	
+});

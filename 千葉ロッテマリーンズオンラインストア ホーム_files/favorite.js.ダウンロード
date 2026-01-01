@@ -1,0 +1,265 @@
+(function(window, undefined) {
+	var $favorite;
+	var $buttons;
+	var submitflag = true;
+	
+	function Favorite() {}
+
+	Favorite.prototype.bind = function(button_class) {
+		$buttons = $("." + button_class);
+
+		// お気に入り登録ボタンにclickイベントをバインド
+		$(document).on("click", "." + button_class, this.clickAddButton);
+
+		$favorite = this;
+	}
+
+	/**
+	 * お気に入り登録数をチェック
+	 */
+	Favorite.prototype.checkCount = function() {
+		var deferred = new $.Deferred;
+		
+		var $count = $(".header_favrite_count");
+		
+		if ($count.length == 0) {
+			var promise = deferred.promise();
+			deferred.resolve(-1);
+			return promise;
+		}
+		
+		// 現在登録済のお気に入り数を取得
+		$.ajax({
+			url: base_url_ssl + apis_url_base + "favorite/count.json",
+			type: 'get',
+			async: true,
+			data: {},
+			dataType: 'json',
+		}).done(function(data){
+			if (data.status == "success") {
+				$count.text(data.total_rows).show();
+			} else {
+				// エラーは無視
+			}
+			deferred.resolve(data);
+		}).fail(function(data){
+			deferred.reject(data);
+		});
+		
+		return deferred.promise();
+	}
+	
+	/**
+	 * お気に入り登録状態をチェック
+	 */
+	Favorite.prototype.checkStatus = function(with_count) {
+		var deferred = new $.Deferred;
+		
+		if ($buttons.length == 0) {
+			var promise = deferred.promise();
+			deferred.resolve(-1);
+			return promise;
+		}
+		
+		var $count = $(".header_favrite_count");
+		
+		if (with_count == true && $count.length == 0) {
+			with_count = false;
+		}
+		
+		// 現在登録済のお気に入りを全て取得
+		$.ajax({
+			url: base_url_ssl + apis_url_base + "favorite.json",
+			type: 'post',
+			async: true,
+			data: {"with_count" : with_count, "limit" : "100"},
+			dataType: 'json',
+		}).done(function(data){
+			if (data.status == "success") {
+				var list = data.list;
+				$buttons.each(function() {
+					var $target = $(this);
+					
+					var params = $favorite.getGoodsKey($target);
+					
+					var is_registed = false;
+					
+					// 各ボタンの要素が登録済であるかを判定
+					for (index in list) {
+						var goods = list[index];
+						
+						var detail_disp_manage_code = goods['detail_disp_manage_code'] || "";
+						var color_code              = goods['color_code'] || "";
+						var size_code               = goods['size_code'] || "";
+
+						var params_detail_disp_manage_code = params['detail_disp_manage_code'] || "";
+						var params_color_code              = params['color_code'] || "";
+						var params_size_code               = params['size_code'] || "";
+					
+						if (detail_disp_manage_code == params_detail_disp_manage_code
+							&& (color_code == "" || params_color_code == "" || color_code == params_color_code)
+							&& (size_code == "" || params_size_code == "" || size_code == params_size_code)) {
+							is_registed = true;
+						}
+					}
+					if (is_registed) {
+						$target.addClass("active");
+					}
+				});
+				
+				if (with_count == true) {
+					var total_rows = data.total_rows;
+					$count.text(data.total_rows).show();
+				}
+			} else {
+				// エラーは無視
+			}
+
+			deferred.resolve(data);
+		}).fail(function(data){
+			deferred.reject(data);
+		});
+		
+		return deferred.promise();
+	}
+	
+	/**
+	 * お気に入りボタン押下イベント
+	 */
+	Favorite.prototype.clickAddButton = function() {
+		var $target = $(this);
+		
+		if (submitflag) {
+			// 要素に設定されているキーを取得
+			var params = $favorite.getGoodsKey($target);
+			
+			submitflag = false;
+
+			if ($target.hasClass("active")) {
+				// 登録済なので削除
+				$favorite.deleteFavorite(params, $target);
+
+			} else {
+				// 未登録なので登録
+				$favorite.addFavorite(params, $target);
+			}
+		}
+	}
+
+	/**
+	 * 要素に設定されているキーを取得
+	 */
+	Favorite.prototype.getGoodsKey = function($target) {
+		// 要素に設定されているキーを取得
+		var params = {};
+		var data_list = $target.data();
+		for (key in data_list) {
+			if (key == "detail_disp_manage_code" || key == "color_code" || key == "size_code") {
+				params[key] = data_list[key];
+			}
+		}
+		return params;
+	}
+	
+	/**
+	 * お気に入り登録処理
+	 */
+	Favorite.prototype.addFavorite = function(params, $target) {
+		var $object = this;
+		
+		$.post(base_url_ssl + apis_url_base + "favorite/add.json", params, function(data, textStatus) {
+			if (data.status == "success") {
+				$target.addClass("active");
+				submitflag = true;
+				var count = Number($("#header_favorites_count").text());
+				$("#header_favorites_count").text(count + 1);
+				$("#header_favorites_count_sp").text(count + 1);
+
+				// お気に入り登録をGAに送信
+				var goods = data.favorite_goods;
+
+				if (Object.keys(goods).length) {
+					var goods_data = $object.convertToGaArray(goods);
+					
+					$(this).gtm_google_analytics_ec().send_add_to_wishlist(goods_data);
+				}
+			} else {
+				// エラー表示
+				var error_message = '';
+				submitflag = true;
+				for (key in data.errors) {
+					error_message = data.errors[key];
+					break;
+				}
+
+				// @TODO：エラーメッセージ表示処理
+				error_message = '' + error_message.replace("<br />", "\n") + '';
+				alert(error_message);
+			}
+		}, "json");
+	}
+
+	/**
+	 * お気に入り削除処理
+	 */
+	Favorite.prototype.deleteFavorite = function(params, $target) {
+		var $object = this;
+		
+		$.post(base_url_ssl + apis_url_base + "favorite/del.json", params, function(data, textStatus) {
+			if (data.status == "success") {
+				$target.removeClass("active");
+				submitflag = true;
+				var count = Number($("#header_favorites_count").text());
+				$("#header_favorites_count").text(count - 1);
+				$("#header_favorites_count_sp").text(count - 1);
+
+				// お気に入り登録をGAに送信
+				var goods = data.favorite_goods;
+
+				if (Object.keys(goods).length) {
+					var goods_data = $object.convertToGaArray(goods);
+					
+					$(this).gtm_google_analytics_ec().send_remove_from_wishlist(goods_data);
+				}
+			} else {
+				// エラー表示
+				var error_message = '';
+				submitflag = true;
+				for (key in data.errors) {
+					error_message = data.errors[key];
+					break;
+				}
+
+				// @TODO：エラーメッセージ表示処理
+				alert(error_message);
+			}
+		}, "json");
+	}
+
+	Favorite.prototype.convertToGaArray = function(goods) {
+		var category_name = "";
+		
+		for (i in goods.category) {
+			category_name = category_name + goods.category[i].category_name + "/";
+		}
+		
+		category_name = category_name.slice(0, -1);
+		
+		return {"id": goods.commodity_number, "name": goods.goods_name1, "brand": goods.brand_name,
+				"category": category_name, "variant": goods.color_name + " / " + goods.size_name,
+				"price": goods.price, "quantity": 1};
+	}
+
+	window.Favorite = Favorite;
+})(window);
+
+(function() {
+	var favorite = new Favorite();
+	
+	$(function(){
+		favorite.bind("add_favorite");
+	});
+	// お気に入り登録状態をチェック
+	SyncDispInit.push(function() {return favorite.checkStatus(true)}, 200);
+	
+})();

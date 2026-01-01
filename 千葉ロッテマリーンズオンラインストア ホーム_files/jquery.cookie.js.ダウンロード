@@ -1,0 +1,68 @@
+(function($) {
+	var plugname = 'cookie';
+
+	/**
+	* コンストラクタ
+	*/
+	var Class = function(object) {
+		this.object = object;
+	}
+
+	$.cookie = function (key, value, options) {
+		// Write
+
+		if (arguments.length > 1) {
+			options = $.extend({}, $.fn[plugname].defaults, options);
+
+			value = $.cookie.json ? JSON.stringify(value) : String(value);
+
+			var params = {};
+			if (options.expires) { 
+				params['expires'] = options.expires;
+			}
+
+			if (options.path) { 
+				params['path'] = options.path;
+			}
+
+			if (options.domain) { 
+				params['domain'] = options.domain;
+			}
+
+			if (options.secure) { 
+				params['secure'] = true;
+			}
+
+			if (options.sameSite) { 
+				params['sameSite'] = options.sameSite;
+			}
+			
+			return Cookies.set(key, value, params);
+		}
+
+		// Read
+
+		var cookieValue = Cookies.get(key);
+
+		try {
+			return $.cookie.json ? JSON.parse(cookieValue) : cookieValue;
+		} catch(e) {}
+	}
+
+	$.removeCookie = function (key) {
+		return Cookies.remove(key);
+	}
+
+	/**
+	* 全プラグイン共通
+	*/
+	$.fn[plugname] = function() {
+		return new Class(this);
+	}
+
+	/**
+	* デフォルトパラメータ
+	*/
+	$.fn[plugname].defaults = {
+	};
+})(jQuery);

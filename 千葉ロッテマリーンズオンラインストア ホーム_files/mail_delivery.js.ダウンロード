@@ -1,0 +1,60 @@
+(function(window, undefined) {
+	function MailDeliveryTrack(api_url){
+		this.api_url = api_url;
+	}
+
+	MailDeliveryTrack.prototype.mail_click = function() {
+		var queue_token_regexp = new RegExp(this.queue_token_key + '=(.*?)(&|$)');
+		var queue_token_match = location.search.match(queue_token_regexp);
+		if (queue_token_match) {
+			var params = [];
+			params.push('queue_token=' + queue_token_match[1]);
+			params.push('access_url=' + location);
+
+			var link_content_regexp = new RegExp(this.link_content_key + '=(.*?)(&|$)');
+			var link_content_match = location.search.match(link_content_regexp);
+			if (link_content_match) {
+				params.push('link_content_value=' + link_content_match[1]);
+			}
+
+			this.send(params.join('&'));
+		}
+	}
+
+	MailDeliveryTrack.prototype.action = function(action_type, goods_list, order_code) {
+		var exists_track_cookie = false;
+		this.track_cookie_name_list.forEach(function(track_cookie_name) {
+			var regexp = new RegExp(track_cookie_name + '=');
+			var match = document.cookie.match(regexp);
+			if (match) {
+				exists_track_cookie = true;
+			}
+		});
+
+		if (exists_track_cookie) {
+			var params = [];
+			params.push('action_type=' + action_type);
+			params.push('access_url=' + location);
+			if (goods_list) {
+				goods_list.forEach(function(goods, i) {
+					for(var k in goods) {
+						params.push('goods_list[' + i + '][' + k + ']=' + encodeURIComponent(goods[k]));
+					}
+				});
+			}
+			if (order_code) {
+				params.push('order_code=' + order_code);
+			}
+			this.send(params.join('&'));
+		}
+	}
+
+	MailDeliveryTrack.prototype.send = function(param) {
+		var req = new XMLHttpRequest();
+		req.open('POST', this.api_url, true);
+		req.setRequestHeader('content-type', 'application/x-www-form-urlencoded;charset=UTF-8');
+		req.send(param);
+	}
+
+	window.MailDeliveryTrack = MailDeliveryTrack;
+})(window);
